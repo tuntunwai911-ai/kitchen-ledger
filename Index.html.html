@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="KitchenLedger" />
+  <title>KitchenLedger — Simple Kitchen Ledger</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--background); color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      font-size: 14px; line-height: 1.4;
+    }
+    .tabnum { font-variant-numeric: tabular-nums; }
+    .inp, .sel {
+      width: 100%; background: var(--background); color: var(--foreground);
+      border: 1px solid var(--border); border-radius: 0.45rem;
+      padding: 0.42rem 0.6rem; font-size: 13px; outline: none;
+    }
+    .inp:focus, .sel:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+    .inp-sm { padding: 0.28rem 0.42rem; font-size: 12px; }
+    .lbl { display: block; font-size: 12px; color: var(--muted-foreground); margin-bottom: 0.2rem; font-weight: 500; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+      padding: 0.45rem 0.8rem; border-radius: 0.45rem; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: 1px solid transparent; white-space: nowrap;
+    }
+    .btn-sm { padding: 0.3rem 0.55rem; font-size: 12px; }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+    .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--border); }
+    .btn-ghost { background: transparent; color: var(--muted-foreground); }
+    .btn-ghost:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); }
+    .btn-danger {
+      background: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error); border-color: color-mix(in srgb, var(--error) 30%, transparent);
+    }
+    .btn-ok {
+      background: color-mix(in srgb, var(--success) 16%, transparent);
+      color: var(--success); border-color: color-mix(in srgb, var(--success) 32%, transparent);
+    }
+    .btn-warn {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning); border-color: color-mix(in srgb, var(--warning) 32%, transparent);
+    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 0.65rem; }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th {
+      text-align: left; font-size: 12px; font-weight: 600; color: var(--muted-foreground);
+      padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); white-space: nowrap;
+      background: color-mix(in srgb, var(--background) 55%, var(--card));
+    }
+    .tbl td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--card-border); vertical-align: middle; }
+    .tbl tbody tr:last-child td { border-bottom: none; }
+    .tab-btn {
+      padding: 0.6rem 0.85rem; font-size: 13px; font-weight: 500;
+      color: var(--muted-foreground); border-bottom: 2px solid transparent;
+      white-space: nowrap; cursor: pointer;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .hl-cost { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--foreground); font-weight: 600; }
+    .hl-wt { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--foreground); font-weight: 600; }
+    .hl-pct { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); font-weight: 600; }
+    .toast {
+      position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); right: 1rem;
+      z-index: 80; background: var(--card); color: var(--foreground);
+      border: 1px solid var(--border); border-radius: 0.55rem; padding: 0.55rem 0.85rem;
+      font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    }
+    @media (max-width: 639px) {
+      .inp, .sel, .inp-sm { font-size: 16px; min-height: 40px; }
+      .btn { min-height: 38px; }
+      .tab-btn { min-height: 44px; padding: 0.65rem 0.8rem; }
+      .toast { left: 0.75rem; right: 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-[1260px] mx-auto px-3 sm:px-5 pb-12">
+    <header class="sticky top-0 z-40 bg-[var(--background)] border-b border-[var(--border)] -mx-3 sm:-mx-5 px-3 sm:px-5">
+      <div class="flex items-center justify-between gap-2 py-2.5">
+        <h1 class="text-base font-semibold tracking-tight">KitchenLedger</h1>
+        <div class="flex items-center gap-2">
+          <button type="button" id="exportJsonBtn" class="btn btn-secondary btn-sm">Export JSON</button>
+          <label class="btn btn-secondary btn-sm cursor-pointer">
+            Import
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button type="button" id="resetBtn" class="btn btn-ghost btn-sm" style="color:var(--error);">Reset</button>
+        </div>
+      </div>
+      <nav id="tabs" class="flex items-center gap-0.5 overflow-x-auto no-scrollbar -mb-px" role="tablist">
+        <button class="tab-btn active" data-tab="input">Input</button>
+        <button class="tab-btn" data-tab="products">Products</button>
+        <button class="tab-btn" data-tab="recipes">Recipes</button>
+        <button class="tab-btn" data-tab="serving">Serving</button>
+        <button class="tab-btn" data-tab="inventory">Inventory</button>
+        <button class="tab-btn" data-tab="history">Inventory History</button>
+      </nav>
+    </header>
+
+    <main id="view" class="pt-4 space-y-4"></main>
+  </div>
+  <div id="toastRoot"></div>
+
+  <script>
+    (function () {
+      "use strict";
+      const KEY = "kitchen_ledger_simple_v2";
+      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const UOMS = ["g", "ml", "pc", "kg", "L"];
+
+      // Real product catalog transcribed from your Google Sheets screenshot (photo-2.png + photo-1.jpg)
+      const SEED_PRODUCTS = [
+        ["Adirect", "A4 Ribeye", 1000, "g", 115.00],
+        ["Adirect", "Harami", 1000, "g", 34.00],
+        ["Arco", "Hotate", 1000, "g", 50.00],
+        ["Ct Premium Food", "Sliced Beef", 1000, "g", 20.00],
+        ["Eurasia", "Minced Pork 5mm", 1000, "g", 29.40],
+        ["Eurasia", "Pork Belly 2mm Sliced", 1000, "g", 16.20],
+        ["Eurasia", "Pork Katsu", 40, "pc", 88.00],
+        ["Far Ocean", "Beef Shank", 1000, "g", 11.00],
+        ["Far Ocean", "Beef Tri Tip", 1000, "g", 25.00],
+        ["Far Ocean", "Frozen Boneless Chicken Leg", 1000, "g", 3.80],
+        ["Far Ocean", "Frozen Mid Joint Wing", 1000, "g", 6.20],
+        ["Far Ocean", "Gyu Tongue", 1000, "g", 46.50],
+        ["Far Ocean", "Jp Scallop", 1000, "g", 47.00],
+        ["Far Ocean", "Surume Ika", 1000, "g", 16.50],
+        ["Far Ocean", "Us Kurobuta Pork Skewer", 50, "g", 1.40],
+        ["Far Ocean", "Yellowfin Tuna", 1000, "g", 23.00],
+        ["Fong Chuang", "Aust Asparagus", 1000, "g", 16.50],
+        ["Fong Chuang", "Bittergourd", 1000, "g", 2.40],
+        ["Fong Chuang", "Broccoli", 1000, "g", 4.00],
+        ["Fong Chuang", "Cauliflower", 1000, "g", 2.90],
+        ["Fong Chuang", "Cherry Tomato", 1000, "g", 3.50],
+        ["Fong Chuang", "Chinese Cabbage", 1000, "g", 1.90],
+        ["Fong Chuang", "Choy Sum", 1000, "g", 2.40],
+        ["Fong Chuang", "Corn", 1000, "g", 1.30],
+        ["Fong Chuang", "Egg", 30, "pc", 5.60],
+        ["Fong Chuang", "Egg Plant", 1000, "g", 2.70],
+        ["Fong Chuang", "Garlic Peeled", 1000, "g", 3.00],
+        ["Fong Chuang", "Green Capsicum", 1000, "g", 4.00],
+        ["Fong Chuang", "Hor Fun", 1000, "g", 1.50],
+        ["Fong Chuang", "Iceberg Lettuce", 1000, "g", 2.50],
+        ["Fong Chuang", "Japanese Cucumber", 1000, "g", 2.40],
+        ["Fong Chuang", "Large Onion", 1000, "g", 1.80],
+        ["Fong Chuang", "Lotus Root", 1000, "g", 3.50],
+        ["Fong Chuang", "Pei Chong", 1000, "g", 3.50],
+        ["Fong Chuang", "Potatoes", 1000, "g", 1.00],
+        ["Fong Chuang", "Potatoes China", 1000, "g", 7.50],
+        ["Fong Chuang", "Quail Eggs", 15, "pc", 15.00],
+        ["Fong Chuang", "Red Cabbage", 1000, "g", 2.20],
+        ["Fong Chuang", "Red Carrot", 1000, "g", 1.20],
+        ["Fong Chuang", "Round Cabbage", 1000, "g", 1.20],
+        ["Fong Chuang", "Shiitake Mushroom", 1000, "g", 8.00],
+        ["Fong Chuang", "Sio Pak Choy", 1000, "g", 2.40],
+        ["Fong Chuang", "Spring Onion", 1000, "g", 3.80],
+        ["Fong Chuang", "Sweet Potatoes", 1000, "g", 1.80],
+        ["Fong Chuang", "Tofu Box", 1, "pc", 0.68],
+        ["Fong Chuang", "White Carrot", 1000, "g", 1.20],
+        ["Fong Chuang", "Yellow Capsicum", 1000, "g", 4.00],
+        ["Fong Chuang", "Yellow Lime", 1, "pc", 0.50],
+        ["Fong Chuang", "Young Ginger Peeled", 1000, "g", 5.00],
+        ["Fong Chuang", "Zuchini Green", 1000, "g", 3.80],
+        ["Food Brands", "Emborg Danish Camembert", 1, "pc", 4.80],
+        ["Food Brands", "Streaky Bacon Sliced", 1000, "g", 12.50],
+        ["Freshening", "Bamboo Stick Teppo Kushi 15cm", 100, "pc", 4.00],
+        ["Freshening", "Cooking Paper Ozuki", 2, "pc", 12.00],
+        ["Freshening", "Film 900 Reynolds", 1, "pc", 14.00],
+        ["Freshening", "Film 904 Reynolds", 1, "pc", 19.10],
+        ["Freshening", "Ht M-fold Ozuki", 16, "pc", 33.00],
+        ["Freshening", "Ht Wypall L10 Row Rf 1ply", 6, "pc", 45.00],
+        ["Freshening", "Tp Jrt Scott Value A2 2ply", 16, "pc", 35.10],
+        ["Freshening", "Wt (a) Smarttowel Gold Flat", 1000, "pc", 82.80],
+        ["Hua Kun Food", "Beef Hind Tendon", 1000, "g", 13.00],
+        ["Hua Kun Food", "Chicken Bone", 1000, "g", 2.00],
+        ["Hua Kun Food", "Chicken Feet", 1000, "g", 2.50],
+        ["Hua Kun Food", "Chicken Gizzard", 1000, "g", 3.00],
+        ["Hua Kun Food", "Chicken Heart", 1000, "g", 3.00],
+        ["Hua Kun Food", "Chicken Liver", 1000, "g", 3.00],
+        ["Hua Kun Food", "Chicken Skin", 1000, "g", 3.00],
+        ["Huan Trading", "Breaded Oyster", 1, "pc", 0.75],
+        ["Huan Trading", "Chuka Wakame", 1000, "g", 6.00],
+        ["Huan Trading", "Hokke Hikari", 1, "pc", 6.50],
+        ["Huan Trading", "Ikura", 1000, "g", 115.00],
+        ["Huan Trading", "Nama Hotate S", 1000, "g", 53.00],
+        ["Huan Trading", "Surume Ika", 28, "pc", 160.00],
+        ["Huan Trading", "Tiger Prawn", 1000, "g", 27.50],
+        ["Huan Trading", "Tobiko", 500, "g", 16.00],
+        ["Imei", "Kenko Tamanegi Dressing", 1000, "ml", 13.00],
+        ["Imei", "Kewpie Roasted Sesame Dressing", 1000, "ml", 10.00],
+        ["Imei", "La Yu Oil", 1000, "ml", 10.50],
+        ["Imei", "Marusan Akadashi Miso", 1000, "g", 5.00],
+        ["Imei", "Qp Mayonnaise Mild", 1000, "g", 6.00],
+        ["Imei", "Shoyu", 18000, "ml", 45.00],
+        ["Kirei", "Aj Ponzu", 1800, "ml", 16.50],
+        ["Kirei", "Aj Ume", 1000, "g", 19.50],
+        ["Kirei", "Amazu Shoga - Shiro", 1000, "g", 7.50],
+        ["Kirei", "Beni Shoga", 1000, "g", 7.50],
+        ["Kirei", "Cut Wakame", 500, "g", 30.00],
+        ["Kirei", "Dashi Konbu", 500, "g", 25.00],
+        ["Kirei", "Edamame", 500, "g", 2.50],
+        ["Kirei", "Gobo Maki", 5, "pc", 3.50],
+        ["Kirei", "Gomoku Chakin", 30, "pc", 25.00],
+        ["Kirei", "Hondashi", 1000, "g", 0.00],
+        ["Kirei", "Ippon Zuke", 1, "pc", 4.20],
+        ["Kirei", "Ishimoto Ito Tohgarashi", 100, "g", 16.50],
+        ["Kirei", "Kaki", 1000, "g", 30.00],
+        ["Kirei", "Kizami Nori", 200, "g", 11.00],
+        ["Kirei", "Komesu", 1800, "ml", 16.50],
+        ["Kirei", "Konnyaku Kuro", 1, "pc", 1.60],
+        ["Kirei", "La Yu Oil", 979, "ml", 28.00],
+        ["Kirei", "Light Shoyu", 1800, "ml", 45.00],
+        ["Kirei", "Mini Natto", 150, "g", 2.80],
+        ["Kirei", "Mitsukan Su", 1800, "ml", 6.50],
+        ["Kirei", "Ohba", 150, "pc", 18.50],
+        ["Kirei", "Okaka Furikake", 500, "g", 25.00],
+        ["Kirei", "Otafuku Spicy Chili Sauce", 1150, "ml", 23.00],
+        ["Kirei", "Panko", 1000, "g", 4.80],
+        ["Oregano", "Fine Salt", 1000, "g", 1.10]
+      ];
+
+      function uid(p) { return (p || "x") + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+      function n(v, f = 0) { const x = Number(v); return Number.isFinite(x) ? x : f; }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+      }
+      function fmt(v, d = 2) {
+        return "$" + n(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+      }
+      function formatFullName(rawName, supplier) {
+        const clean = String(rawName || "").trim();
+        const sup = String(supplier || "").trim();
+        if (!clean || !sup) return clean;
+        const suffix = `(${sup})`;
+        return clean.toLowerCase().endsWith(suffix.toLowerCase()) ? clean : `${clean} ${suffix}`;
+      }
+      function toBaseQty(qty, uom) {
+        if (uom === "kg" || uom === "L") return n(qty) * 1000;
+        return n(qty);
+      }
+      function baseUom(uom) {
+        if (uom === "kg") return "g";
+        if (uom === "L") return "ml";
+        return uom || "g";
+      }
+      function pricePerBase(p) {
+        if (!p) return 0;
+        const q = toBaseQty(p.qty, p.uom);
+        return q > 0 ? n(p.price) / q : 0;
+      }
+      function ingCost(row) {
+        const p = state.products.find(x => x.id === row.productId);
+        if (!p) return 0;
+        return toBaseQty(row.qty, row.uom) * pricePerBase(p);
+      }
+      function recipeTotals(rec) {
+        let cost = 0, weight = 0;
+        (rec.items || []).forEach(it => {
+          cost += ingCost(it);
+          weight += toBaseQty(it.qty, it.uom);
+        });
+        return { cost, weight };
+      }
+
+      function defaultSeed() {
+        const products = SEED_PRODUCTS.map(([sup, name, qty, uom, price], i) => ({
+          id: "p_" + (i + 1),
+          supplier: sup,
+          rawName: name,
+          name: formatFullName(name, sup),
+          qty, uom, price
+        }));
+        const find = (nm) => products.find(p => p.name.toLowerCase() === nm.toLowerCase())?.id || "";
+        const recipes = [
+          {
+            id: "r_1",
+            name: "potato salad",
+            items: [
+              { productId: find("Potatoes (Fong Chuang)"), qty: 1000, uom: "g" },
+              { productId: find("Qp Mayonnaise Mild (Imei)"), qty: 100, uom: "g" },
+              { productId: find("Fine Salt (Oregano)"), qty: 10, uom: "g" }
+            ].filter(x => x.productId)
+          },
+          {
+            id: "r_2",
+            name: "A4 Ribeye Hotate",
+            items: [
+              { productId: find("A4 Ribeye (Adirect)"), qty: 120, uom: "g" },
+              { productId: find("Hotate (Arco)"), qty: 3, uom: "g" }
+            ].filter(x => x.productId)
+          }
+        ];
+        const serving = {
+          id: "s_1",
+          name: "House Serving Sample",
+          sellingPrice: 12.00,
+          items: [
+            { productId: find("A4 Ribeye (Adirect)"), qty: 20, uom: "g" },
+            { productId: find("Potatoes (Fong Chuang)"), qty: 100, uom: "g" }
+          ].filter(x => x.productId)
+        };
+        const inv = {
+          month: "Dec",
+          year: "2026",
+          sales: 20000,
+          lastPurchaseLog: "",
+          lastPurchaseCount: 0,
+          rows: {}
+        };
+        const rib = find("A4 Ribeye (Adirect)");
+        const har = find("Harami (Adirect)");
+        const sur = find("Surume Ika (Far Ocean)");
+        if (rib) inv.rows[rib] = { useable: 1000, purchase: 2000, opening: 100, end: 0 };
+        if (har) inv.rows[har] = { useable: 0, purchase: 500, opening: 0, end: 0 };
+        if (sur) inv.rows[sur] = { useable: 0, purchase: 1000, opening: 0, end: 0 };
+        const history = [
+          { id: "h_1", month: "Jul", year: "2026", sales: 20000, usedCost: 355.20, pct: 1.78 },
+          { id: "h_2", month: "Jul", year: "2026", sales: 30000, usedCost: 531.75, pct: 1.77 }
+        ];
+        return { products, recipes, servings: [serving], inventory: inv, history };
+      }
+
+      function syncRecipesToProducts() {
+        state.recipes.forEach(r => {
+          const t = recipeTotals(r);
+          const fullName = formatFullName(r.name, "Recipes");
+          let p = state.products.find(x => x.recipeId === r.id);
+          if (!p) {
+            p = state.products.find(x => x.supplier === "Recipes" && x.rawName.toLowerCase() === r.name.trim().toLowerCase());
+          }
+          if (p) {
+            p.supplier = "Recipes"; p.rawName = r.name.trim(); p.name = fullName;
+            p.qty = t.weight > 0 ? t.weight : 1; p.uom = "g"; p.price = Math.round(t.cost * 100) / 100;
+            p.recipeId = r.id;
+          } else {
+            state.products.push({
+              id: uid("pr"), recipeId: r.id,
+              supplier: "Recipes", rawName: r.name.trim(), name: fullName,
+              qty: t.weight > 0 ? t.weight : 1, uom: "g", price: Math.round(t.cost * 100) / 100
+            });
+          }
+        });
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.products)) return parsed;
+          }
+        } catch {}
+        return defaultSeed();
+      }
+      function save() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+      }
+      function toast(msg, err) {
+        const root = document.getElementById("toastRoot");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.style.borderColor = err ? "var(--error)" : "var(--success)";
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => el.remove(), 2400);
+      }
+      function dl(name, content, type) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([content], { type }));
+        a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 500);
+      }
+      function csvCell(v) {
+        const s = String(v == null ? "" : v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }
+
+      let state = load();
+      syncRecipesToProducts();
+      save();
+
+      let tab = "input";
+      const ui = {
+        prodEditId: null,
+        prodForm: { supplier: "", rawName: "", qty: 1000, uom: "g", price: "" },
+        prodSearch: "",
+        prodFilterSup: "All",
+        prodListSearch: "",
+
+        recEditId: null,
+        recSearch: "",
+        recForm: { name: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] },
+
+        srvEditId: null,
+        srvForm: { name: "", sellingPrice: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] },
+
+        invSearchProd: "",
+        invEntryPurProd: "", invEntryPurQty: "",
+        invEntryEndProd: "", invEntryEndQty: "",
+        invEntryUseProd: "", invEntryUseQty: ""
+      };
+
+      function getSuppliers() {
+        return [...new Set(state.products.map(p => p.supplier).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      }
+      function productOptions(selectedId, placeholder = "-- Select Product --", excludeRecipeId = null) {
+        const list = state.products
+          .filter(p => !(excludeRecipeId && p.recipeId === excludeRecipeId))
+          .slice()
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return `<option value="">${esc(placeholder)}</option>` + list.map(p =>
+          `<option value="${esc(p.id)}" ${p.id === selectedId ? "selected" : ""}>${esc(p.name)}</option>`
+        ).join("");
+      }
+
+      function invRowCalc(p) {
+        const r = state.inventory.rows[p.id] || { useable: 0, purchase: 0, opening: 0, end: 0 };
+        const qty = toBaseQty(p.qty, p.uom) || 1;
+        const useable = n(r.useable);
+        const yieldPct = useable > 0 ? (useable / qty) * 100 : 0;
+        const trueCost = useable > 0 ? n(p.price) / (useable / qty) : n(p.price);
+        const purchase = n(r.purchase), opening = n(r.opening), end = n(r.end);
+        const totalUsed = purchase + opening - end;
+        const usedCost = (totalUsed / qty) * n(p.price);
+        return { r, qty, useable, yieldPct, trueCost, purchase, opening, end, totalUsed, usedCost };
+      }
+
+      function invSummary() {
+        let totalUsedCost = 0;
+        state.products.forEach(p => { totalUsedCost += invRowCalc(p).usedCost; });
+        const sales = n(state.inventory.sales);
+        const pct = sales > 0 ? (totalUsedCost / sales) * 100 : 0;
+        return { totalUsedCost, sales, pct };
+      }
+
+      // ======================== 1. INPUT TAB ========================
+      function renderInput() {
+        const supList = getSuppliers();
+        const rt = recipeTotals(ui.recForm);
+        return `
+          <!-- Product Entry -->
+          <section class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">${ui.prodEditId ? "Edit Product" : "Add Product"}</h2>
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <select id="in_searchProd" class="sel sm:!w-64">
+                  ${productOptions(ui.prodEditId || "", "Search Product to edit...")}
+                </select>
+                <button type="button" id="in_clearProd" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div class="sm:col-span-3">
+                <label class="lbl">Supplier Name</label>
+                <input id="in_pSup" list="supDatalist" class="inp" placeholder="e.g., Fong Chuang" value="${esc(ui.prodForm.supplier)}" />
+                <datalist id="supDatalist">${supList.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
+              </div>
+              <div class="sm:col-span-4">
+                <label class="lbl">Product Name</label>
+                <input id="in_pName" class="inp" placeholder="e.g., Potatoes" value="${esc(ui.prodForm.rawName)}" />
+              </div>
+              <div class="grid grid-cols-3 sm:col-span-5 gap-2">
+                <div>
+                  <label class="lbl">QTY</label>
+                  <input id="in_pQty" type="number" step="0.01" class="inp tabnum" value="${esc(ui.prodForm.qty)}" />
+                </div>
+                <div>
+                  <label class="lbl">UOM</label>
+                  <select id="in_pUom" class="sel">
+                    ${UOMS.map(u => `<option value="${u}" ${ui.prodForm.uom === u ? "selected" : ""}>${u}</option>`).join("")}
+                  </select>
+                </div>
+                <div>
+                  <label class="lbl">Unit Price ($)</label>
+                  <input id="in_pPrice" type="number" step="0.01" class="inp tabnum" placeholder="0.00" value="${esc(ui.prodForm.price)}" />
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div id="in_pPerG" class="text-xs text-[var(--muted-foreground)] tabnum">
+                Price Per (g): <strong style="color:var(--primary);">${n(ui.prodForm.price) > 0 && n(ui.prodForm.qty) > 0 ? fmt(n(ui.prodForm.price) / toBaseQty(ui.prodForm.qty, ui.prodForm.uom), 4) + " / " + baseUom(ui.prodForm.uom) : "—"}</strong>
+              </div>
+              <div class="flex items-center gap-2">
+                ${ui.prodEditId ? `
+                  <button type="button" id="in_delProd" class="btn btn-danger btn-sm">Delete Product</button>
+                  <button type="button" id="in_updProd" class="btn btn-ok btn-sm">Update Product</button>
+                ` : `
+                  <button type="button" id="in_saveProd" class="btn btn-primary btn-sm">Save Product</button>
+                `}
+              </div>
+            </div>
+          </section>
+
+          <!-- Recipe Entry -->
+          <section class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold">${ui.recEditId ? "Edit Recipe" : "Add Recipe"}</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Auto-saves to Products under supplier <strong>Recipes</strong>.</p>
+              </div>
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <select id="in_searchRec" class="sel sm:!w-56">
+                  <option value="">Search Recipe Here...</option>
+                  ${state.recipes.map(r => `<option value="${esc(r.id)}" ${ui.recEditId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}
+                </select>
+                <button type="button" id="in_clearRec" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+            </div>
+
+            <div class="max-w-sm">
+              <label class="lbl">Recipe Name</label>
+              <input id="in_rName" class="inp" placeholder="e.g., potato salad" value="${esc(ui.recForm.name)}" />
+            </div>
+
+            <div class="overflow-x-auto border border-[var(--border)] rounded-lg">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th style="min-width:210px;">Ingredients</th>
+                    <th style="width:95px;">QTY</th>
+                    <th style="width:80px;">UOM</th>
+                    <th style="width:105px;">Price Per (g)</th>
+                    <th style="width:42px;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${ui.recForm.items.map((it, i) => {
+                    const p = state.products.find(x => x.id === it.productId);
+                    const perG = p ? pricePerBase(p) : 0;
+                    return `
+                      <tr>
+                        <td>
+                          <select class="sel inp-sm r-prod" data-i="${i}">
+                            ${productOptions(it.productId, "-- Pick Ingredient --", ui.recEditId)}
+                          </select>
+                        </td>
+                        <td><input class="inp inp-sm tabnum r-qty" data-i="${i}" type="number" step="0.1" value="${esc(it.qty)}" placeholder="0" /></td>
+                        <td>
+                          <select class="sel inp-sm r-uom" data-i="${i}">
+                            ${UOMS.map(u => `<option value="${u}" ${it.uom === u ? "selected" : ""}>${u}</option>`).join("")}
+                          </select>
+                        </td>
+                        <td class="tabnum text-xs r-pg" data-i="${i}">${p ? fmt(perG, 4) : "—"}</td>
+                        <td class="text-right">
+                          <button type="button" class="btn btn-ghost btn-sm !px-1.5" style="color:var(--error);" data-rem-ri="${i}">×</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" id="in_addRecRow" class="btn btn-secondary btn-sm">+ Add Row</button>
+              <div class="flex items-center gap-2 text-xs tabnum">
+                <span class="px-2.5 py-1.5 rounded hl-cost">Total Cost: <span id="in_rCost">${fmt(rt.cost)}</span></span>
+                <span class="px-2.5 py-1.5 rounded hl-wt">Total Weight: <span id="in_rWt">${Math.round(rt.weight * 10) / 10} g</span></span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${ui.recEditId ? `
+                  <button type="button" id="in_delRec" class="btn btn-danger btn-sm">Delete Recipe</button>
+                  <button type="button" id="in_updRec" class="btn btn-ok btn-sm">Update Recipe</button>
+                ` : `
+                  <button type="button" id="in_saveRec" class="btn btn-primary btn-sm">Save Recipe</button>
+                `}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      // ======================== 2. PRODUCTS TAB ========================
+      function renderProducts() {
+        const sups = getSuppliers();
+        const q = ui.prodListSearch.trim().toLowerCase();
+        const list = state.products
+          .filter(p => (ui.prodFilterSup === "All" || p.supplier === ui.prodFilterSup) &&
+            (!q || p.name.toLowerCase().includes(q) || p.supplier.toLowerCase().includes(q)))
+          .sort((a, b) => a.supplier.localeCompare(b.supplier) || a.name.localeCompare(b.name));
+
+        return `
+          <section class="card overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-[var(--border)]">
+              <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                <input id="pr_search" class="inp sm:!w-56" placeholder="Search product or supplier..." value="${esc(ui.prodListSearch)}" />
+                <select id="pr_supFilter" class="sel !w-auto">
+                  <option value="All">All Suppliers (${state.products.length})</option>
+                  ${sups.map(s => `<option value="${esc(s)}" ${ui.prodFilterSup === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="pr_bulkClean" class="btn btn-warn btn-sm">Bulk Clean</button>
+                <button type="button" id="pr_csv" class="btn btn-secondary btn-sm">CSV</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Supplier Name</th>
+                    <th>Product Name</th>
+                    <th>QTY</th>
+                    <th>UOM</th>
+                    <th>Unit Price</th>
+                    <th>Price Per (g)</th>
+                    <th class="text-right">Edit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${list.map(p => `
+                    <tr>
+                      <td class="text-xs">${esc(p.supplier)}</td>
+                      <td class="font-medium">${esc(p.name)}</td>
+                      <td class="tabnum">${n(p.qty).toLocaleString("en-US")}</td>
+                      <td>${esc(p.uom)}</td>
+                      <td class="tabnum">${fmt(p.price)}</td>
+                      <td class="tabnum font-semibold" style="color:${n(p.price) === 0 ? "var(--error)" : "var(--primary)"};">${fmt(pricePerBase(p), 4)}</td>
+                      <td class="text-right whitespace-nowrap">
+                        <button type="button" class="btn btn-ghost btn-sm" data-edit-prod="${esc(p.id)}">Edit</button>
+                      </td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="7" class="text-center py-6 text-xs text-[var(--muted-foreground)]">No products found.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      // ======================== 3. RECIPES TAB ========================
+      function renderRecipes() {
+        return `
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Saved Recipes (${state.recipes.length})</h2>
+            <button type="button" id="rec_newBtn" class="btn btn-primary btn-sm">+ Add in Input</button>
+          </div>
+          <div class="space-y-3">
+            ${state.recipes.map(r => {
+              const t = recipeTotals(r);
+              return `
+                <section class="card overflow-hidden">
+                  <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--border)]" style="background:color-mix(in srgb, var(--background) 55%, var(--card));">
+                    <div class="font-semibold text-sm">${esc(r.name)}</div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs tabnum">
+                      <span class="px-2 py-0.5 rounded hl-cost">Total Cost: ${fmt(t.cost)}</span>
+                      <span class="px-2 py-0.5 rounded hl-wt">Total Weight: ${Math.round(t.weight * 10) / 10} g</span>
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-rec="${esc(r.id)}">Edit</button>
+                      <button type="button" class="btn btn-danger btn-sm" data-del-rec="${esc(r.id)}">Delete</button>
+                    </div>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="tbl">
+                      <thead>
+                        <tr><th>Ingredients</th><th>QTY</th><th>UOM</th><th>Price Per (g)</th><th class="text-right">Cost</th></tr>
+                      </thead>
+                      <tbody>
+                        ${(r.items || []).map(it => {
+                          const p = state.products.find(x => x.id === it.productId);
+                          return `
+                            <tr>
+                              <td>${esc(p ? p.name : "(Deleted)")}</td>
+                              <td class="tabnum">${n(it.qty)}</td>
+                              <td>${esc(it.uom)}</td>
+                              <td class="tabnum">${p ? fmt(pricePerBase(p), 4) : "—"}</td>
+                              <td class="tabnum text-right">${fmt(ingCost(it))}</td>
+                            </tr>
+                          `;
+                        }).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              `;
+            }).join("") || `<div class="card p-6 text-center text-xs text-[var(--muted-foreground)]">No recipes yet. Add one in the Input tab.</div>`}
+          </div>
+        `;
+      }
+
+      // ======================== 4. SERVING TAB ========================
+      function renderServing() {
+        const t = recipeTotals(ui.srvForm);
+        const sell = n(ui.srvForm.sellingPrice);
+        const fcPct = sell > 0 ? (t.cost / sell) * 100 : 0;
+        return `
+          <section class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">${ui.srvEditId ? "Edit Serving" : "Serving Portion Calculator"}</h2>
+              <button type="button" id="srv_clear" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="sm:col-span-2">
+                <label class="lbl">Dish / Serving Name</label>
+                <input id="srv_name" class="inp" placeholder="e.g., Ribeye Donburi" value="${esc(ui.srvForm.name)}" />
+              </div>
+              <div>
+                <label class="lbl">Selling Price ($) (optional)</label>
+                <input id="srv_sell" type="number" step="0.1" class="inp tabnum" placeholder="0.00" value="${esc(ui.srvForm.sellingPrice)}" />
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-[var(--border)] rounded-lg">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th style="min-width:210px;">Ingredient / Recipe</th>
+                    <th style="width:95px;">QTY</th>
+                    <th style="width:80px;">UOM</th>
+                    <th style="width:105px;">Price Per (g)</th>
+                    <th style="width:42px;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${ui.srvForm.items.map((it, i) => {
+                    const p = state.products.find(x => x.id === it.productId);
+                    return `
+                      <tr>
+                        <td><select class="sel inp-sm s-prod" data-i="${i}">${productOptions(it.productId, "-- Pick Item / Recipe --")}</select></td>
+                        <td><input class="inp inp-sm tabnum s-qty" data-i="${i}" type="number" step="0.1" value="${esc(it.qty)}" placeholder="0" /></td>
+                        <td><select class="sel inp-sm s-uom" data-i="${i}">${UOMS.map(u => `<option value="${u}" ${it.uom === u ? "selected" : ""}>${u}</option>`).join("")}</select></td>
+                        <td class="tabnum text-xs s-pg" data-i="${i}">${p ? fmt(pricePerBase(p), 4) : "—"}</td>
+                        <td class="text-right"><button type="button" class="btn btn-ghost btn-sm !px-1.5" style="color:var(--error);" data-rem-si="${i}">×</button></td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" id="srv_addRow" class="btn btn-secondary btn-sm">+ Add Row</button>
+              <div class="flex flex-wrap items-center gap-2 text-xs tabnum">
+                <span class="px-2.5 py-1.5 rounded hl-cost">Total Cost: <span id="srv_cost">${fmt(t.cost, 3)}</span></span>
+                <span class="px-2.5 py-1.5 rounded hl-wt">Total Weight: <span id="srv_wt">${Math.round(t.weight * 10) / 10} g</span></span>
+                <span class="px-2.5 py-1.5 rounded hl-pct">Food Cost %: <span id="srv_pct">${sell > 0 ? fcPct.toFixed(1) + "%" : "—"}</span></span>
+              </div>
+              <button type="button" id="srv_save" class="btn btn-primary btn-sm">${ui.srvEditId ? "Update Serving" : "Save Serving"}</button>
+            </div>
+          </section>
+
+          <section class="card overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-[var(--border)] text-sm font-semibold">Saved Servings (${state.servings.length})</div>
+            <div class="overflow-x-auto">
+              <table class="tbl">
+                <thead><tr><th>Dish</th><th>Total Weight</th><th>Total Cost</th><th>Selling Price</th><th>Food Cost %</th><th class="text-right">Actions</th></tr></thead>
+                <tbody>
+                  ${state.servings.map(s => {
+                    const st = recipeTotals(s);
+                    const pct = n(s.sellingPrice) > 0 ? (st.cost / n(s.sellingPrice)) * 100 : 0;
+                    return `
+                      <tr>
+                        <td class="font-medium">${esc(s.name)}</td>
+                        <td class="tabnum">${Math.round(st.weight * 10) / 10} g</td>
+                        <td class="tabnum hl-cost">${fmt(st.cost, 3)}</td>
+                        <td class="tabnum">${n(s.sellingPrice) > 0 ? fmt(s.sellingPrice) : "—"}</td>
+                        <td class="tabnum">${n(s.sellingPrice) > 0 ? pct.toFixed(1) + "%" : "—"}</td>
+                        <td class="text-right whitespace-nowrap">
+                          <button type="button" class="btn btn-ghost btn-sm" data-edit-srv="${esc(s.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-del-srv="${esc(s.id)}">Delete</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("") || `<tr><td colspan="6" class="text-center py-6 text-xs text-[var(--muted-foreground)]">No saved servings yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      // ======================== 5. INVENTORY TAB ========================
+      function renderInventory() {
+        const sum = invSummary();
+        const searchProd = ui.invSearchProd ? state.products.find(p => p.id === ui.invSearchProd) : null;
+        const rowsList = state.products.slice().sort((a, b) => a.name.localeCompare(b.name));
+
+        return `
+          <!-- Quick Entry Row (matches your Inventory sheet) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Purchase Stock Entry -->
+            <section class="card p-3 space-y-2">
+              <div class="text-xs font-semibold">Purchase Stock Entry</div>
+              <select id="iv_purP" class="sel inp-sm">${productOptions(ui.invEntryPurProd, "Product Name")}</select>
+              <div class="flex gap-2">
+                <input id="iv_purQ" type="number" step="0.1" class="inp inp-sm tabnum" placeholder="Enter QTY" value="${esc(ui.invEntryPurQty)}" />
+                <button type="button" id="iv_addPur" class="btn btn-warn btn-sm">Add</button>
+              </div>
+              <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span class="truncate">${esc(state.inventory.lastPurchaseLog || "No purchase log yet")}</span>
+                <button type="button" id="iv_rstPur" class="underline shrink-0" style="color:var(--error);">Reset</button>
+              </div>
+            </section>
+
+            <!-- End Stock Entry -->
+            <section class="card p-3 space-y-2">
+              <div class="text-xs font-semibold">End Stock Entry</div>
+              <select id="iv_endP" class="sel inp-sm">${productOptions(ui.invEntryEndProd, "Product Name")}</select>
+              <div class="flex gap-2">
+                <input id="iv_endQ" type="number" step="0.1" class="inp inp-sm tabnum" placeholder="Enter QTY" value="${esc(ui.invEntryEndQty)}" />
+                <button type="button" id="iv_addEnd" class="btn btn-danger btn-sm">Add</button>
+              </div>
+            </section>
+
+            <!-- Useable Weight Entry -->
+            <section class="card p-3 space-y-2">
+              <div class="text-xs font-semibold">Useable Weight Entry</div>
+              <select id="iv_useP" class="sel inp-sm">${productOptions(ui.invEntryUseProd, "Product Name")}</select>
+              <div class="flex gap-2">
+                <input id="iv_useQ" type="number" step="0.1" class="inp inp-sm tabnum" placeholder="Enter QTY (g)" value="${esc(ui.invEntryUseQty)}" />
+                <button type="button" id="iv_addUse" class="btn btn-ok btn-sm">Add</button>
+              </div>
+            </section>
+
+            <!-- Monthly Total Food Cost Box -->
+            <section class="card p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold">Monthly Total Food Cost</span>
+                <div class="flex gap-1">
+                  <select id="iv_mon" class="sel inp-sm !w-auto">${MONTHS.map(m => `<option ${state.inventory.month === m ? "selected" : ""}>${m}</option>`).join("")}</select>
+                  <select id="iv_yr" class="sel inp-sm !w-auto">${["2025","2026","2027","2028"].map(y => `<option ${state.inventory.year === y ? "selected" : ""}>${y}</option>`).join("")}</select>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="text-[var(--muted-foreground)]">Monthly Sales ($)</span>
+                <input id="iv_sales" type="number" step="0.01" class="inp inp-sm tabnum !w-28 text-right" value="${esc(state.inventory.sales)}" />
+              </div>
+              <div class="flex items-center justify-between text-xs tabnum">
+                <span class="text-[var(--muted-foreground)]">Total Used ($)</span>
+                <strong id="iv_sumCost">${fmt(sum.totalUsedCost)}</strong>
+              </div>
+              <div class="flex items-center justify-between text-xs tabnum px-2 py-1 rounded hl-pct">
+                <span>Total Food Cost (%)</span>
+                <span id="iv_sumPct">${sum.pct.toFixed(2)}%</span>
+              </div>
+              <div class="flex gap-1.5">
+                <button type="button" id="iv_saveInv" class="btn btn-primary btn-sm flex-1">Save Inventory</button>
+                <button type="button" id="iv_clrOpen" class="btn btn-secondary btn-sm">Clear Opening</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- Search Food Cost by Product -->
+          <section class="card p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                <select id="iv_searchP" class="sel sm:!w-72">${productOptions(ui.invSearchProd, "Search Food Cost by Product...")}</select>
+                <button type="button" id="iv_clrSearch" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+              <button type="button" id="iv_csv" class="btn btn-secondary btn-sm">Export CSV</button>
+            </div>
+            ${searchProd ? (() => {
+              const c = invRowCalc(searchProd);
+              const share = sum.totalUsedCost > 0 ? (c.usedCost / sum.totalUsedCost) * 100 : 0;
+              return `
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 border-t border-[var(--card-border)] text-xs tabnum">
+                  <div><div class="text-[var(--muted-foreground)]">Unit Price</div><strong>${fmt(searchProd.price)}</strong></div>
+                  <div><div class="text-[var(--muted-foreground)]">Yield %</div><strong>${c.yieldPct.toFixed(0)}%</strong></div>
+                  <div><div class="text-[var(--muted-foreground)]">True Cost</div><strong>${fmt(c.trueCost)}</strong></div>
+                  <div><div class="text-[var(--muted-foreground)]">Total Used</div><strong>${Math.round(c.totalUsed)} ${baseUom(searchProd.uom)}</strong></div>
+                  <div><div class="text-[var(--muted-foreground)]">Cost Used</div><strong>${fmt(c.usedCost)}</strong></div>
+                  <div><div class="text-[var(--muted-foreground)]">Food Cost %</div><strong>${share.toFixed(1)}%</strong></div>
+                </div>
+              `;
+            })() : ""}
+          </section>
+
+          <!-- Stock Inventory Table (Desktop) & Cards (Phone) -->
+          <section class="card overflow-hidden">
+            <div class="sm:hidden">
+              ${rowsList.map(p => {
+                const c = invRowCalc(p);
+                if (searchProd && searchProd.id !== p.id) return "";
+                const share = sum.totalUsedCost > 0 ? (c.usedCost / sum.totalUsedCost) * 100 : 0;
+                return `
+                  <div class="p-3 border-b border-[var(--card-border)] space-y-1.5 text-xs">
+                    <div class="flex justify-between gap-2">
+                      <span class="font-medium">${esc(p.name)}</span>
+                      <span class="tabnum font-semibold" style="color:var(--primary);">${fmt(c.usedCost)}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 tabnum text-[var(--muted-foreground)]">
+                      <div>Pur: <strong class="text-[var(--foreground)]">${c.purchase}</strong></div>
+                      <div>Open: <strong class="text-[var(--foreground)]">${c.opening}</strong></div>
+                      <div>End: <strong class="text-[var(--foreground)]">${c.end}</strong></div>
+                      <div>Used: <strong class="text-[var(--foreground)]">${c.totalUsed}</strong></div>
+                      <div>Yield: <strong class="text-[var(--foreground)]">${c.yieldPct.toFixed(0)}%</strong></div>
+                      <div>${share.toFixed(1)}%</div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            <div class="hidden sm:block overflow-x-auto">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Product Name</th>
+                    <th>Unit Price</th>
+                    <th>QTY</th>
+                    <th>Useable Wt</th>
+                    <th>Yield %</th>
+                    <th>True Cost</th>
+                    <th>Purchase</th>
+                    <th>Opening</th>
+                    <th>End Stock</th>
+                    <th>Total Used</th>
+                    <th>Cost Used</th>
+                    <th>Food Cost %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsList.map(p => {
+                    if (searchProd && searchProd.id !== p.id) return "";
+                    const c = invRowCalc(p);
+                    const share = sum.totalUsedCost > 0 ? (c.usedCost / sum.totalUsedCost) * 100 : 0;
+                    const bu = baseUom(p.uom);
+                    return `
+                      <tr>
+                        <td class="font-medium text-xs whitespace-nowrap">${esc(p.name)}</td>
+                        <td class="tabnum text-xs">${fmt(p.price)}</td>
+                        <td class="tabnum text-xs">${c.qty} ${bu}</td>
+                        <td class="tabnum text-xs">${c.useable} ${bu}</td>
+                        <td class="tabnum text-xs">${c.yieldPct.toFixed(0)}%</td>
+                        <td class="tabnum text-xs">${fmt(c.trueCost)}</td>
+                        <td class="tabnum text-xs">${c.purchase} ${bu}</td>
+                        <td class="tabnum text-xs">${c.opening} ${bu}</td>
+                        <td class="tabnum text-xs">${c.end} ${bu}</td>
+                        <td class="tabnum text-xs font-medium">${c.totalUsed} ${bu}</td>
+                        <td class="tabnum text-xs font-semibold">${fmt(c.usedCost)}</td>
+                        <td class="tabnum text-xs">${share.toFixed(1)}%</td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      // ======================== 6. INVENTORY HISTORY TAB ========================
+      function renderHistory() {
+        return `
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Inventory History (${state.history.length})</h2>
+            <div class="flex gap-2">
+              <button type="button" id="h_csv" class="btn btn-secondary btn-sm">Export CSV</button>
+              <button type="button" id="h_clear" class="btn btn-danger btn-sm">Clear History</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${state.history.slice().reverse().map(h => `
+              <section class="card overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 border-b border-[var(--border)]" style="background:color-mix(in srgb, var(--primary) 14%, transparent);">
+                  <span class="text-xs font-semibold">Monthly Total Food Cost ($)</span>
+                  <span class="text-xs font-semibold tabnum">${esc(h.month)} ${esc(h.year)}</span>
+                </div>
+                <div class="p-3 space-y-1.5 text-xs tabnum">
+                  <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Monthly Sales ($)</span><strong>${fmt(h.sales)}</strong></div>
+                  <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Total Cost of Food Used ($)</span><strong>${fmt(h.usedCost)}</strong></div>
+                  <div class="flex justify-between px-2 py-1 rounded hl-pct"><span>Total Food Cost (%)</span><span>${n(h.pct).toFixed(2)}%</span></div>
+                </div>
+                <div class="flex justify-end gap-2 px-3 py-2 border-t border-[var(--card-border)]">
+                  <button type="button" class="btn btn-secondary btn-sm" data-load-h="${esc(h.id)}">Load</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-del-h="${esc(h.id)}">Delete</button>
+                </div>
+              </section>
+            `).join("") || `<div class="card p-6 col-span-full text-center text-xs text-[var(--muted-foreground)]">No saved history yet. Save a month from the Inventory tab.</div>`}
+          </div>
+        `;
+      }
+
+      // ======================== RENDER & EVENTS ========================
+      function render() {
+        document.querySelectorAll("#tabs .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+        const v = document.getElementById("view");
+        if (tab === "input") v.innerHTML = renderInput();
+        else if (tab === "products") v.innerHTML = renderProducts();
+        else if (tab === "recipes") v.innerHTML = renderRecipes();
+        else if (tab === "serving") v.innerHTML = renderServing();
+        else if (tab === "inventory") v.innerHTML = renderInventory();
+        else if (tab === "history") v.innerHTML = renderHistory();
+        bind();
+      }
+
+      function refreshRecLive() {
+        const t = recipeTotals(ui.recForm);
+        const c = document.getElementById("in_rCost"), w = document.getElementById("in_rWt");
+        if (c) c.textContent = fmt(t.cost);
+        if (w) w.textContent = (Math.round(t.weight * 10) / 10) + " g";
+      }
+      function refreshSrvLive() {
+        const t = recipeTotals(ui.srvForm);
+        const s = n(ui.srvForm.sellingPrice);
+        const c = document.getElementById("srv_cost"), w = document.getElementById("srv_wt"), p = document.getElementById("srv_pct");
+        if (c) c.textContent = fmt(t.cost, 3);
+        if (w) w.textContent = (Math.round(t.weight * 10) / 10) + " g";
+        if (p) p.textContent = s > 0 ? ((t.cost / s) * 100).toFixed(1) + "%" : "—";
+      }
+
+      function bind() {
+        if (tab === "input") {
+          const updPerG = () => {
+            const el = document.getElementById("in_pPerG");
+            if (!el) return;
+            const pr = n(ui.prodForm.price), q = n(ui.prodForm.qty);
+            el.innerHTML = `Price Per (g): <strong style="color:var(--primary);">${pr > 0 && q > 0 ? fmt(pr / toBaseQty(q, ui.prodForm.uom), 4) + " / " + baseUom(ui.prodForm.uom) : "—"}</strong>`;
+          };
+          document.getElementById("in_pSup")?.addEventListener("input", e => { ui.prodForm.supplier = e.target.value; });
+          document.getElementById("in_pName")?.addEventListener("input", e => { ui.prodForm.rawName = e.target.value; });
+          document.getElementById("in_pQty")?.addEventListener("input", e => { ui.prodForm.qty = e.target.value; updPerG(); });
+          document.getElementById("in_pUom")?.addEventListener("change", e => { ui.prodForm.uom = e.target.value; updPerG(); });
+          document.getElementById("in_pPrice")?.addEventListener("input", e => { ui.prodForm.price = e.target.value; updPerG(); });
+
+          document.getElementById("in_searchProd")?.addEventListener("change", e => {
+            const p = state.products.find(x => x.id === e.target.value);
+            if (!p) { ui.prodEditId = null; ui.prodForm = { supplier: "", rawName: "", qty: 1000, uom: "g", price: "" }; }
+            else { ui.prodEditId = p.id; ui.prodForm = { supplier: p.supplier, rawName: p.rawName, qty: p.qty, uom: p.uom, price: p.price }; }
+            render();
+          });
+          document.getElementById("in_clearProd")?.addEventListener("click", () => {
+            ui.prodEditId = null; ui.prodForm = { supplier: "", rawName: "", qty: 1000, uom: "g", price: "" }; render();
+          });
+          const saveProd = (isUpdate) => {
+            const sup = ui.prodForm.supplier.trim();
+            const raw = ui.prodForm.rawName.trim();
+            if (!sup || !raw) { toast("Enter Supplier Name & Product Name", true); return; }
+            const qty = n(ui.prodForm.qty, 1) || 1;
+            const uom = ui.prodForm.uom || "g";
+            const price = Math.round(n(ui.prodForm.price) * 100) / 100;
+            const name = formatFullName(raw, sup);
+            if (isUpdate && ui.prodEditId) {
+              const p = state.products.find(x => x.id === ui.prodEditId);
+              if (p) Object.assign(p, { supplier: sup, rawName: raw, name, qty, uom, price });
+              toast("Updated " + name);
+            } else {
+              state.products.push({ id: uid("p"), supplier: sup, rawName: raw, name, qty, uom, price });
+              toast("Saved " + name);
+            }
+            syncRecipesToProducts();
+            ui.prodEditId = null; ui.prodForm = { supplier: sup, rawName: "", qty: 1000, uom, price: "" };
+            save(); render();
+          };
+          document.getElementById("in_saveProd")?.addEventListener("click", () => saveProd(false));
+          document.getElementById("in_updProd")?.addEventListener("click", () => saveProd(true));
+          document.getElementById("in_delProd")?.addEventListener("click", () => {
+            if (!ui.prodEditId) return;
+            state.products = state.products.filter(x => x.id !== ui.prodEditId);
+            ui.prodEditId = null; ui.prodForm = { supplier: "", rawName: "", qty: 1000, uom: "g", price: "" };
+            save(); toast("Deleted product"); render();
+          });
+
+          // Recipe bindings
+          document.getElementById("in_searchRec")?.addEventListener("change", e => {
+            const r = state.recipes.find(x => x.id === e.target.value);
+            if (!r) { ui.recEditId = null; ui.recForm = { name: "", items: [{ productId: "", qty: "", uom: "g" }] }; }
+            else { ui.recEditId = r.id; ui.recForm = JSON.parse(JSON.stringify(r)); }
+            render();
+          });
+          document.getElementById("in_clearRec")?.addEventListener("click", () => {
+            ui.recEditId = null; ui.recForm = { name: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] }; render();
+          });
+          document.getElementById("in_rName")?.addEventListener("input", e => { ui.recForm.name = e.target.value; });
+          document.getElementById("in_addRecRow")?.addEventListener("click", () => { ui.recForm.items.push({ productId: "", qty: "", uom: "g" }); render(); });
+          document.querySelectorAll(".r-prod").forEach(el => el.addEventListener("change", e => {
+            const i = Number(el.dataset.i);
+            ui.recForm.items[i].productId = e.target.value;
+            const p = state.products.find(x => x.id === e.target.value);
+            if (p) ui.recForm.items[i].uom = baseUom(p.uom);
+            render();
+          }));
+          document.querySelectorAll(".r-qty").forEach(el => el.addEventListener("input", e => {
+            ui.recForm.items[Number(el.dataset.i)].qty = e.target.value; refreshRecLive();
+          }));
+          document.querySelectorAll(".r-uom").forEach(el => el.addEventListener("change", e => {
+            ui.recForm.items[Number(el.dataset.i)].uom = e.target.value; refreshRecLive();
+          }));
+          document.querySelectorAll("[data-rem-ri]").forEach(el => el.addEventListener("click", () => {
+            ui.recForm.items.splice(Number(el.dataset.remRi), 1);
+            if (!ui.recForm.items.length) ui.recForm.items.push({ productId: "", qty: "", uom: "g" });
+            render();
+          }));
+          const saveRec = (isUpd) => {
+            const nm = ui.recForm.name.trim();
+            if (!nm) { toast("Enter Recipe Name", true); return; }
+            const items = ui.recForm.items.filter(it => it.productId && n(it.qty) > 0).map(it => ({ productId: it.productId, qty: n(it.qty), uom: it.uom }));
+            if (isUpd && ui.recEditId) {
+              const r = state.recipes.find(x => x.id === ui.recEditId);
+              if (r) { r.name = nm; r.items = items; }
+              toast("Updated recipe: " + nm);
+            } else {
+              state.recipes.push({ id: uid("r"), name: nm, items });
+              toast("Saved recipe under supplier Recipes");
+            }
+            syncRecipesToProducts();
+            ui.recEditId = null;
+            ui.recForm = { name: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] };
+            save(); render();
+          };
+          document.getElementById("in_saveRec")?.addEventListener("click", () => saveRec(false));
+          document.getElementById("in_updRec")?.addEventListener("click", () => saveRec(true));
+          document.getElementById("in_delRec")?.addEventListener("click", () => {
+            if (!ui.recEditId) return;
+            const id = ui.recEditId;
+            state.recipes = state.recipes.filter(x => x.id !== id);
+            state.products = state.products.filter(x => x.recipeId !== id);
+            ui.recEditId = null; ui.recForm = { name: "", items: [{ productId: "", qty: "", uom: "g" }] };
+            save(); toast("Deleted recipe"); render();
+          });
+        }
+
+        if (tab === "products") {
+          document.getElementById("pr_search")?.addEventListener("input", e => {
+            ui.prodListSearch = e.target.value; render();
+            const el = document.getElementById("pr_search"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+          document.getElementById("pr_supFilter")?.addEventListener("change", e => { ui.prodFilterSup = e.target.value; render(); });
+          document.getElementById("pr_bulkClean")?.addEventListener("click", () => {
+            const seen = new Set(); const before = state.products.length;
+            state.products = state.products.filter(p => {
+              const k = p.name.trim().toLowerCase() + "|" + p.qty + "|" + p.uom + "|" + p.price;
+              if (seen.has(k)) return false; seen.add(k); return true;
+            });
+            save(); render(); toast(`Bulk Clean removed ${before - state.products.length} duplicate(s)`);
+          });
+          document.getElementById("pr_csv")?.addEventListener("click", () => {
+            const lines = ["Supplier Name,Product Name,QTY,UOM,Unit Price,Price Per (g)",
+              ...state.products.map(p => [p.supplier, p.name, p.qty, p.uom, p.price.toFixed(2), pricePerBase(p).toFixed(4)].map(csvCell).join(","))];
+            dl("products.csv", lines.join("\n"), "text/csv"); toast("Exported products.csv");
+          });
+          document.querySelectorAll("[data-edit-prod]").forEach(b => b.addEventListener("click", () => {
+            const p = state.products.find(x => x.id === b.dataset.editProd);
+            if (!p) return;
+            ui.prodEditId = p.id; ui.prodForm = { supplier: p.supplier, rawName: p.rawName, qty: p.qty, uom: p.uom, price: p.price };
+            tab = "input"; render();
+          }));
+        }
+
+        if (tab === "recipes") {
+          document.getElementById("rec_newBtn")?.addEventListener("click", () => {
+            ui.recEditId = null; ui.recForm = { name: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] };
+            tab = "input"; render();
+          });
+          document.querySelectorAll("[data-edit-rec]").forEach(b => b.addEventListener("click", () => {
+            const r = state.recipes.find(x => x.id === b.dataset.editRec);
+            if (!r) return;
+            ui.recEditId = r.id; ui.recForm = JSON.parse(JSON.stringify(r));
+            tab = "input"; render();
+          }));
+          document.querySelectorAll("[data-del-rec]").forEach(b => b.addEventListener("click", () => {
+            const id = b.dataset.delRec;
+            state.recipes = state.recipes.filter(x => x.id !== id);
+            state.products = state.products.filter(x => x.recipeId !== id);
+            save(); toast("Deleted recipe"); render();
+          }));
+        }
+
+        if (tab === "serving") {
+          document.getElementById("srv_name")?.addEventListener("input", e => { ui.srvForm.name = e.target.value; });
+          document.getElementById("srv_sell")?.addEventListener("input", e => { ui.srvForm.sellingPrice = e.target.value; refreshSrvLive(); });
+          document.getElementById("srv_addRow")?.addEventListener("click", () => { ui.srvForm.items.push({ productId: "", qty: "", uom: "g" }); render(); });
+          document.getElementById("srv_clear")?.addEventListener("click", () => {
+            ui.srvEditId = null; ui.srvForm = { name: "", sellingPrice: "", items: [{ productId: "", qty: "", uom: "g" }, { productId: "", qty: "", uom: "g" }] }; render();
+          });
+          document.querySelectorAll(".s-prod").forEach(el => el.addEventListener("change", e => {
+            const i = Number(el.dataset.i);
+            ui.srvForm.items[i].productId = e.target.value;
+            const p = state.products.find(x => x.id === e.target.value);
+            if (p) ui.srvForm.items[i].uom = baseUom(p.uom);
+            render();
+          }));
+          document.querySelectorAll(".s-qty").forEach(el => el.addEventListener("input", e => { ui.srvForm.items[Number(el.dataset.i)].qty = e.target.value; refreshSrvLive(); }));
+          document.querySelectorAll(".s-uom").forEach(el => el.addEventListener("change", e => { ui.srvForm.items[Number(el.dataset.i)].uom = e.target.value; refreshSrvLive(); }));
+          document.querySelectorAll("[data-rem-si]").forEach(el => el.addEventListener("click", () => {
+            ui.srvForm.items.splice(Number(el.dataset.remSi), 1);
+            if (!ui.srvForm.items.length) ui.srvForm.items.push({ productId: "", qty: "", uom: "g" });
+            render();
+          }));
+          document.getElementById("srv_save")?.addEventListener("click", () => {
+            const nm = ui.srvForm.name.trim();
+            if (!nm) { toast("Enter Dish / Serving Name", true); return; }
+            const items = ui.srvForm.items.filter(it => it.productId && n(it.qty) > 0).map(it => ({ productId: it.productId, qty: n(it.qty), uom: it.uom }));
+            if (ui.srvEditId) {
+              const s = state.servings.find(x => x.id === ui.srvEditId);
+              if (s) { s.name = nm; s.sellingPrice = n(ui.srvForm.sellingPrice); s.items = items; }
+              toast("Updated serving");
+            } else {
+              state.servings.push({ id: uid("s"), name: nm, sellingPrice: n(ui.srvForm.sellingPrice), items });
+              toast("Saved serving");
+            }
+            ui.srvEditId = null; ui.srvForm = { name: "", sellingPrice: "", items: [{ productId: "", qty: "", uom: "g" }] };
+            save(); render();
+          });
+          document.querySelectorAll("[data-edit-srv]").forEach(b => b.addEventListener("click", () => {
+            const s = state.servings.find(x => x.id === b.dataset.editSrv);
+            if (!s) return; ui.srvEditId = s.id; ui.srvForm = JSON.parse(JSON.stringify(s)); render();
+          }));
+          document.querySelectorAll("[data-del-srv]").forEach(b => b.addEventListener("click", () => {
+            state.servings = state.servings.filter(x => x.id !== b.dataset.delSrv);
+            save(); toast("Deleted serving"); render();
+          }));
+        }
+
+        if (tab === "inventory") {
+          const ensureRow = (id) => (state.inventory.rows[id] ||= { useable: 0, purchase: 0, opening: 0, end: 0 });
+          document.getElementById("iv_purP")?.addEventListener("change", e => { ui.invEntryPurProd = e.target.value; });
+          document.getElementById("iv_purQ")?.addEventListener("input", e => { ui.invEntryPurQty = e.target.value; });
+          document.getElementById("iv_addPur")?.addEventListener("click", () => {
+            if (!ui.invEntryPurProd || !n(ui.invEntryPurQty)) { toast("Select product & qty", true); return; }
+            ensureRow(ui.invEntryPurProd).purchase += n(ui.invEntryPurQty);
+            state.inventory.lastPurchaseCount = n(state.inventory.lastPurchaseCount) + 1;
+            const d = new Date().toISOString().slice(0, 10);
+            state.inventory.lastPurchaseLog = `${state.inventory.lastPurchaseCount} entries · ${d}`;
+            ui.invEntryPurQty = ""; save(); render(); toast("Added to Purchase Stock");
+          });
+          document.getElementById("iv_rstPur")?.addEventListener("click", () => {
+            Object.values(state.inventory.rows).forEach(r => { r.purchase = 0; });
+            state.inventory.lastPurchaseCount = 0; state.inventory.lastPurchaseLog = "";
+            save(); render(); toast("Purchases reset");
+          });
+
+          document.getElementById("iv_endP")?.addEventListener("change", e => { ui.invEntryEndProd = e.target.value; });
+          document.getElementById("iv_endQ")?.addEventListener("input", e => { ui.invEntryEndQty = e.target.value; });
+          document.getElementById("iv_addEnd")?.addEventListener("click", () => {
+            if (!ui.invEntryEndProd) { toast("Select product", true); return; }
+            ensureRow(ui.invEntryEndProd).end = n(ui.invEntryEndQty);
+            ui.invEntryEndQty = ""; save(); render(); toast("Updated End Stock");
+          });
+
+          document.getElementById("iv_useP")?.addEventListener("change", e => { ui.invEntryUseProd = e.target.value; });
+          document.getElementById("iv_useQ")?.addEventListener("input", e => { ui.invEntryUseQty = e.target.value; });
+          document.getElementById("iv_addUse")?.addEventListener("click", () => {
+            if (!ui.invEntryUseProd) { toast("Select product", true); return; }
+            ensureRow(ui.invEntryUseProd).useable = n(ui.invEntryUseQty);
+            ui.invEntryUseQty = ""; save(); render(); toast("Updated Useable Weight");
+          });
+
+          document.getElementById("iv_mon")?.addEventListener("change", e => { state.inventory.month = e.target.value; save(); });
+          document.getElementById("iv_yr")?.addEventListener("change", e => { state.inventory.year = e.target.value; save(); });
+          document.getElementById("iv_sales")?.addEventListener("input", e => {
+            state.inventory.sales = n(e.target.value);
+            const sum = invSummary();
+            const pctEl = document.getElementById("iv_sumPct");
+            if (pctEl) pctEl.textContent = sum.pct.toFixed(2) + "%";
+            save();
+          });
+          document.getElementById("iv_clrOpen")?.addEventListener("click", () => {
+            Object.values(state.inventory.rows).forEach(r => { r.opening = 0; });
+            save(); render(); toast("Cleared Opening Stock");
+          });
+          document.getElementById("iv_saveInv")?.addEventListener("click", () => {
+            const sum = invSummary();
+            state.history.push({
+              id: uid("h"),
+              month: state.inventory.month,
+              year: state.inventory.year,
+              sales: sum.sales,
+              usedCost: Math.round(sum.totalUsedCost * 100) / 100,
+              pct: Math.round(sum.pct * 100) / 100
+            });
+            // Roll End Stock into next month Opening Stock
+            Object.values(state.inventory.rows).forEach(r => {
+              r.opening = n(r.end);
+              r.purchase = 0;
+              r.end = 0;
+            });
+            state.inventory.lastPurchaseCount = 0;
+            state.inventory.lastPurchaseLog = "";
+            save(); toast(`Saved ${state.inventory.month} ${state.inventory.year} to History`); render();
+          });
+          document.getElementById("iv_searchP")?.addEventListener("change", e => { ui.invSearchProd = e.target.value; render(); });
+          document.getElementById("iv_clrSearch")?.addEventListener("click", () => { ui.invSearchProd = ""; render(); });
+          document.getElementById("iv_csv")?.addEventListener("click", () => {
+            const lines = ["Product Name,Unit Price,QTY,Useable Weight,Yield %,True Cost,Purchase,Opening,End Stock,Total Used,Cost Used",
+              ...state.products.map(p => {
+                const c = invRowCalc(p);
+                return [p.name, p.price.toFixed(2), c.qty, c.useable, c.yieldPct.toFixed(1), c.trueCost.toFixed(2), c.purchase, c.opening, c.end, c.totalUsed, c.usedCost.toFixed(2)].map(csvCell).join(",");
+              })];
+            dl(`inventory-${state.inventory.month}-${state.inventory.year}.csv`, lines.join("\n"), "text/csv");
+            toast("Exported inventory CSV");
+          });
+        }
+
+        if (tab === "history") {
+          document.getElementById("h_csv")?.addEventListener("click", () => {
+            const lines = ["Month,Year,Monthly Sales,Total Cost of Food Used,Total Food Cost %",
+              ...state.history.map(h => [h.month, h.year, h.sales.toFixed(2), h.usedCost.toFixed(2), h.pct.toFixed(2)].map(csvCell).join(","))];
+            dl("inventory-history.csv", lines.join("\n"), "text/csv"); toast("Exported history CSV");
+          });
+          document.getElementById("h_clear")?.addEventListener("click", () => {
+            if (!state.history.length) return;
+            state.history = []; save(); render(); toast("History cleared");
+          });
+          document.querySelectorAll("[data-load-h]").forEach(b => b.addEventListener("click", () => {
+            const h = state.history.find(x => x.id === b.dataset.loadH);
+            if (!h) return;
+            state.inventory.month = h.month; state.inventory.year = h.year; state.inventory.sales = h.sales;
+            save(); tab = "inventory"; render(); toast(`Loaded ${h.month} ${h.year}`);
+          }));
+          document.querySelectorAll("[data-del-h]").forEach(b => b.addEventListener("click", () => {
+            state.history = state.history.filter(x => x.id !== b.dataset.delH);
+            save(); render(); toast("Removed record");
+          }));
+        }
+      }
+
+      document.querySelectorAll("#tabs .tab-btn").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; render(); }));
+      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        dl("kitchen-ledger-backup.json", JSON.stringify(state, null, 2), "application/json"); toast("Backup downloaded");
+      });
+      document.getElementById("importJsonInput").addEventListener("change", e => {
+        const f = e.target.files?.[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const d = JSON.parse(String(r.result));
+            if (!Array.isArray(d.products)) throw new Error();
+            state = d; syncRecipesToProducts(); save(); render(); toast("Backup imported");
+          } catch { toast("Invalid backup file", true); }
+        };
+        r.readAsText(f); e.target.value = "";
+      });
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        localStorage.removeItem(KEY); state = defaultSeed(); syncRecipesToProducts(); save(); render(); toast("Reset to your sheet data");
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
